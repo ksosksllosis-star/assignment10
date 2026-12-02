@@ -1,78 +1,84 @@
 package com.example.taxi.service;
 
 import com.example.taxi.model.Taxi;
+import org.springframework.jdbc.core.BeanPropertyRowMapper;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @Service
 public class TaxiService {
 
-    private final List<Taxi> taxis = new ArrayList<>();
+    private final JdbcTemplate jdbcTemplate;
 
-    public TaxiService() {
-        taxis.add(new Taxi(1, "09 677 RFB", "Hyundai",
-                4.2, "Economy", 10, null));
-
-        taxis.add(new Taxi(2, "02 327 BVZ", "Mercedes",
-                4.9, "Luxury", null, true));
-
-        taxis.add(new Taxi(3, "01 456 ABC", "Toyota",
-                4.6, "Economy", 5, null));
+    public TaxiService(JdbcTemplate jdbcTemplate) {
+        this.jdbcTemplate = jdbcTemplate;
     }
 
-    // Read all taxis
     public List<Taxi> getAllTaxis() {
-        return taxis;
+        return jdbcTemplate.query(
+                "SELECT * FROM PUBLIC.TAXI ORDER BY id",
+                new BeanPropertyRowMapper<>(Taxi.class)
+        );
     }
 
-    // Find taxi by ID
     public Taxi getTaxiById(int id) {
-        for (Taxi taxi : taxis) {
-            if (taxi.getId() == id) {
-                return taxi;
-            }
-        }
-        return null;
+        List<Taxi> taxis = jdbcTemplate.query(
+                "SELECT * FROM PUBLIC.TAXI WHERE id = ?",
+                new BeanPropertyRowMapper<>(Taxi.class),
+                id
+        );
+
+        return taxis.isEmpty() ? null : taxis.get(0);
     }
 
-    // Add a new taxi
     public Taxi addTaxi(Taxi taxi) {
         if (getTaxiById(taxi.getId()) != null) {
             return null;
         }
 
-        taxis.add(taxi);
+        jdbcTemplate.update(
+                "INSERT INTO PUBLIC.TAXI " +
+                        "(id, plate, brand, rating, taxi_type, discount_percent, has_water) " +
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                taxi.getId(),
+                taxi.getPlate(),
+                taxi.getBrand(),
+                taxi.getRating(),
+                taxi.getTaxiType(),
+                taxi.getDiscountPercent(),
+                taxi.getHasWater()
+        );
+
         return taxi;
     }
 
-    // Update taxi information
     public Taxi updateTaxi(int id, Taxi newTaxi) {
-        Taxi taxi = getTaxiById(id);
-
-        if (taxi == null) {
+        if (getTaxiById(id) == null) {
             return null;
         }
 
-        taxi.setPlate(newTaxi.getPlate());
-        taxi.setBrand(newTaxi.getBrand());
-        taxi.setRating(newTaxi.getRating());
-        taxi.setTaxiType(newTaxi.getTaxiType());
-        taxi.setDiscountPercent(newTaxi.getDiscountPercent());
-        taxi.setHasWater(newTaxi.getHasWater());
+        jdbcTemplate.update(
+                "UPDATE PUBLIC.TAXI SET plate = ?, brand = ?, " +
+                        "rating = ?, taxi_type = ?, discount_percent = ?, " +
+                        "has_water = ? WHERE id = ?",
+                newTaxi.getPlate(),
+                newTaxi.getBrand(),
+                newTaxi.getRating(),
+                newTaxi.getTaxiType(),
+                newTaxi.getDiscountPercent(),
+                newTaxi.getHasWater(),
+                id
+        );
 
-        return taxi;
+        return getTaxiById(id);
     }
 
-    // Delete taxi
     public boolean deleteTaxi(int id) {
-        Taxi taxi = getTaxiById(id);
-
-        if (taxi == null) {
-            return false;
-        }
-
-        return taxis.remove(taxi);
+        return jdbcTemplate.update(
+                "DELETE FROM PUBLIC.TAXI WHERE id = ?",
+                id
+        ) > 0;
     }
 }
